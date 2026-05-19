@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jarvis">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Jarvis</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0a0a;
+  --surface: #111111;
+  --surface2: #1a1a1a;
+  --border: rgba(255,255,255,0.08);
+  --border2: rgba(255,255,255,0.14);
+  --text: #f0f0f0;
+  --text2: #888;
+  --text3: #555;
+  --accent: #c8f060;
+  --accent-dim: rgba(200,240,96,0.12);
+  --accent-dim2: rgba(200,240,96,0.06);
+  --red: #ff5f5f;
+  --blue: #5fb3ff;
+  --amber: #ffb347;
+  --radius: 16px;
+  --radius-sm: 10px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; }
+
+/* Layout */
+.app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+.header { padding: calc(var(--safe-top) + 16px) 20px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.header-row { display: flex; align-items: center; justify-content: space-between; }
+.logo { font-family: 'DM Mono', monospace; font-size: 18px; font-weight: 500; color: var(--accent); letter-spacing: -0.5px; }
+.logo span { color: var(--text3); }
+.time-display { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--text3); }
+.tabs { display: flex; gap: 4px; margin-top: 14px; background: var(--surface); border-radius: var(--radius-sm); padding: 3px; }
+.tab { flex: 1; text-align: center; padding: 7px; font-size: 13px; font-weight: 400; color: var(--text2); border-radius: 8px; cursor: pointer; transition: all 0.2s; border: none; background: none; font-family: 'DM Sans', sans-serif; }
+.tab.active { background: var(--surface2); color: var(--text); border: 1px solid var(--border2); }
+.content { flex: 1; overflow-y: auto; padding: 16px 20px calc(var(--safe-bottom) + 100px); }
+.fab-area { position: fixed; bottom: calc(var(--safe-bottom) + 20px); left: 20px; right: 20px; display: flex; gap: 10px; }
+.fab { flex: 1; padding: 15px; border-radius: var(--radius); border: 1px solid var(--border2); background: var(--surface); color: var(--text2); font-family: 'DM Sans', sans-serif; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.2s; }
+.fab:active { transform: scale(0.97); }
+.fab.primary { background: var(--accent); color: #000; border-color: var(--accent); font-weight: 500; flex: 2; }
+.fab.mic-active { background: var(--red); color: #fff; border-color: var(--red); }
+
+/* Cards */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 10px; cursor: pointer; transition: border-color 0.2s; }
+.card:active { border-color: var(--border2); }
+.card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.card-title { font-size: 15px; font-weight: 500; color: var(--text); line-height: 1.3; }
+.card-meta { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text3); margin-top: 6px; }
+.card-badge { font-size: 11px; font-weight: 500; padding: 3px 8px; border-radius: 20px; white-space: nowrap; flex-shrink: 0; }
+.badge-today { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(200,240,96,0.2); }
+.badge-soon { background: rgba(255,179,71,0.12); color: var(--amber); border: 1px solid rgba(255,179,71,0.2); }
+.badge-future { background: var(--surface2); color: var(--text3); border: 1px solid var(--border); }
+.badge-memory { background: rgba(95,179,255,0.12); color: var(--blue); border: 1px solid rgba(95,179,255,0.2); }
+.checklist { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.check-item { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; color: var(--text2); cursor: pointer; }
+.check-item.done { color: var(--text3); text-decoration: line-through; }
+.check-box { width: 18px; height: 18px; border: 1.5px solid var(--border2); border-radius: 5px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all 0.15s; }
+.check-item.done .check-box { background: var(--accent); border-color: var(--accent); }
+.check-mark { font-size: 11px; color: #000; display: none; }
+.check-item.done .check-mark { display: block; }
+
+/* Today summary */
+.today-header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 16px; }
+.today-label { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; }
+.today-count { font-size: 13px; color: var(--accent); }
+.empty-state { text-align: center; padding: 60px 20px; color: var(--text3); font-size: 14px; line-height: 1.8; }
+.empty-icon { font-size: 40px; margin-bottom: 16px; opacity: 0.4; }
+
+/* Modal / sheet */
+.sheet-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 100; display: flex; align-items: flex-end; opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+.sheet-overlay.open { opacity: 1; pointer-events: all; }
+.sheet { background: var(--surface); border-radius: var(--radius) var(--radius) 0 0; border-top: 1px solid var(--border2); padding: 20px 20px calc(var(--safe-bottom) + 24px); width: 100%; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.32,0.72,0,1); max-height: 90vh; overflow-y: auto; }
+.sheet-overlay.open .sheet { transform: translateY(0); }
+.sheet-handle { width: 36px; height: 4px; background: var(--border2); border-radius: 2px; margin: 0 auto 20px; }
+.sheet-title { font-size: 17px; font-weight: 500; margin-bottom: 20px; }
+.field { margin-bottom: 16px; }
+.field label { font-size: 12px; color: var(--text3); font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: 0.06em; display: block; margin-bottom: 8px; }
+.field input, .field textarea, .field select { width: 100%; background: var(--surface2); border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 12px 14px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 15px; outline: none; }
+.field input:focus, .field textarea:focus, .field select:focus { border-color: var(--accent); }
+.field textarea { resize: none; height: 80px; line-height: 1.5; }
+.field select option { background: var(--surface2); }
+.ai-btn { width: 100%; padding: 13px; background: var(--accent-dim2); border: 1px dashed rgba(200,240,96,0.3); border-radius: var(--radius-sm); color: var(--accent); font-family: 'DM Sans', sans-serif; font-size: 14px; cursor: pointer; margin-bottom: 16px; transition: all 0.2s; }
+.ai-btn:hover { background: var(--accent-dim); }
+.ai-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ai-checklist-preview { background: var(--surface2); border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 16px; border: 1px solid var(--border); }
+.ai-checklist-preview p { font-size: 13px; color: var(--text2); margin-bottom: 6px; }
+.save-btn { width: 100%; padding: 15px; background: var(--accent); border: none; border-radius: var(--radius); color: #000; font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 500; cursor: pointer; }
+.delete-btn { width: 100%; padding: 13px; background: none; border: 1px solid rgba(255,95,95,0.3); border-radius: var(--radius); color: var(--red); font-family: 'DM Sans', sans-serif; font-size: 14px; cursor: pointer; margin-top: 10px; }
+
+/* Notify banner */
+.notify-banner { background: var(--accent-dim); border: 1px solid rgba(200,240,96,0.2); border-radius: var(--radius-sm); padding: 12px 14px; margin-bottom: 16px; font-size: 13px; color: var(--accent); display: flex; align-items: center; gap: 10px; cursor: pointer; }
+
+/* API key setup */
+.setup-screen { padding: 40px 20px; }
+.setup-screen h2 { font-size: 22px; font-weight: 500; margin-bottom: 8px; }
+.setup-screen p { font-size: 14px; color: var(--text2); line-height: 1.7; margin-bottom: 24px; }
+.setup-step { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
+.step-num { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--accent); margin-bottom: 6px; }
+.step-text { font-size: 14px; color: var(--text2); line-height: 1.6; }
+.step-text a { color: var(--accent); text-decoration: none; }
+
+/* Listening indicator */
+.listening-indicator { display: flex; align-items: center; gap: 8px; padding: 12px 14px; background: rgba(255,95,95,0.1); border: 1px solid rgba(255,95,95,0.2); border-radius: var(--radius-sm); margin-bottom: 12px; font-size: 14px; color: var(--red); }
+.pulse { width: 8px; height: 8px; background: var(--red); border-radius: 50%; animation: pulse 1s infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(0.8); } }
+
+/* Section divider */
+.section-div { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.08em; margin: 20px 0 10px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="header-row">
+      <div class="logo">Jarvis<span>.ai</span></div>
+      <div class="time-display" id="clock">--:--</div>
+    </div>
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('heute')">Heute</button>
+      <button class="tab" onclick="switchTab('termine')">Termine</button>
+      <button class="tab" onclick="switchTab('gedaechtnis')">Gedächtnis</button>
+      <button class="tab" onclick="switchTab('einstellungen')">⚙️</button>
+    </div>
+  </div>
+
+  <div class="content" id="content">
+    <!-- dynamisch befüllt -->
+  </div>
+
+  <div class="fab-area" id="fabArea">
+    <button class="fab" id="micBtn" onclick="toggleListening()">🎙️ Sprechen</button>
+    <button class="fab primary" onclick="openAddSheet()">+ Hinzufügen</button>
+  </div>
+</div>
+
+<!-- Add Sheet -->
+<div class="sheet-overlay" id="addSheet" onclick="closeSheet(event)">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="sheetTitle">Neuer Eintrag</div>
+    <div id="sheetContent"></div>
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────
+let state = {
+  tab: 'heute',
+  appointments: [],
+  memories: [],
+  apiKey: '',
+  listening: false,
+  editingId: null
+};
+
+// ── Init ──────────────────────────────────────────────────────────────────
+function init() {
+  loadData();
+  updateClock();
+  setInterval(updateClock, 30000);
+  setInterval(checkReminders, 60000);
+  registerSW();
+  requestNotificationPermission();
+  renderTab();
+}
+
+function loadData() {
+  try {
+    state.appointments = JSON.parse(localStorage.getItem('jarvis_appointments') || '[]');
+    state.memories = JSON.parse(localStorage.getItem('jarvis_memories') || '[]');
+    state.apiKey = localStorage.getItem('jarvis_apikey') || '';
+  } catch {}
+}
+
+function saveData() {
+  localStorage.setItem('jarvis_appointments', JSON.stringify(state.appointments));
+  localStorage.setItem('jarvis_memories', JSON.stringify(state.memories));
+}
+
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+}
+
+// ── Service Worker ────────────────────────────────────────────────────────
+async function registerSW() {
+  if ('serviceWorker' in navigator) {
+    try {
+      await navigator.serviceWorker.register('./sw.js', { scope: '/jarvis/' });
+      setInterval(() => {
+        if (navigator.serviceWorker.controller) {
+          navigator.serviceWorker.controller.postMessage({ type: 'SCHEDULE_CHECK' });
+        }
+      }, 60000);
+    } catch (e) {}
+  }
+}
+
+async function requestNotificationPermission() {
+  if ('Notification' in window && Notification.permission === 'default') {
+    await Notification.requestPermission();
+  }
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  state.tab = tab;
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    const tabs = ['heute', 'termine', 'gedaechtnis', 'einstellungen'];
+    t.classList.toggle('active', tabs[i] === tab);
+  });
+  renderTab();
+}
+
+function renderTab() {
+  const c = document.getElementById('content');
+  const fab = document.getElementById('fabArea');
+  fab.style.display = 'flex';
+
+  if (state.tab === 'heute') renderHeute(c);
+  else if (state.tab === 'termine') renderTermine(c);
+  else if (state.tab === 'gedaechtnis') renderGedaechtnis(c);
+  else if (state.tab === 'einstellungen') { renderEinstellungen(c); fab.style.display = 'none'; }
+}
+
+// ── Heute ─────────────────────────────────────────────────────────────────
+function renderHeute(c) {
+  const now = new Date();
+  const todayStr = now.toDateString();
+  const today = state.appointments
+    .filter(a => new Date(a.datetime).toDateString() === todayStr)
+    .sort((a, b) => new Date(a.datetime) - new Date(b.datetime));
+
+  const upcoming = state.appointments
+    .filter(a => {
+      const d = new Date(a.datetime);
+      return d.toDateString() !== todayStr && d > now;
+    })
+    .sort((a, b) => new Date(a.datetime) - new Date(b.datetime))
+    .slice(0, 3);
+
+  const dueMemories = state.memories.filter(m => {
+    if (!m.remindAt) return false;
+    const d = new Date(m.remindAt);
+    return d.toDateString() === todayStr || (d <= now && !m.notified);
+  });
+
+  let html = '';
+
+  if (!state.apiKey) {
+    html += `<div class="notify-banner" onclick="switchTab('einstellungen')">
+      🔑 Claude API-Key einrichten für smarte Checklisten →
+    </div>`;
+  }
+
+  if (Notification.permission !== 'granted') {
+    html += `<div class="notify-banner" onclick="requestNotificationPermission()">
+      🔔 Benachrichtigungen aktivieren →
+    </div>`;
+  }
+
+  html += `<div class="today-header">
+    <div class="today-label">${formatDate(now)}</div>
+    <div class="today-count">${today.length} Termin${today.length !== 1 ? 'e' : ''} heute</div>
+  </div>`;
+
+  if (today.length === 0 && dueMemories.length === 0) {
+    html += `<div class="empty-state">
+      <div class="empty-icon">🌿</div>
+      Heute keine Termine.<br>Genieß den Tag!
+    </div>`;
+  }
+
+  today.forEach(a => { html += renderAppointmentCard(a, true); });
+
+  if (dueMemories.length > 0) {
+    html += `<div class="section-div">Erinnerungen</div>`;
+    dueMemories.forEach(m => { html += renderMemoryCard(m); });
+  }
+
+  if (upcoming.length > 0) {
+    html += `<div class="section-div">Demnächst</div>`;
+    upcoming.forEach(a => { html += renderAppointmentCard(a, false); });
+  }
+
+  c.innerHTML = html;
+}
+
+// ── Termine ───────────────────────────────────────────────────────────────
+function renderTermine(c) {
+  const now = new Date();
+  const sorted = [...state.appointments].sort((a, b) => new Date(a.datetime) - new Date(b.datetime));
+  const future = sorted.filter(a => new Date(a.datetime) >= now);
+  const past = sorted.filter(a => new Date(a.datetime) < now);
+
+  let html = '';
+  if (future.length === 0 && past.length === 0) {
+    html = `<div class="empty-state">
+      <div class="empty-icon">📅</div>
+      Noch keine Termine.<br>Tippe auf "+ Hinzufügen" oder sprich mit Jarvis.
+    </div>`;
+  }
+  future.forEach(a => { html += renderAppointmentCard(a, false); });
+  if (past.length > 0) {
+    html += `<div class="section-div">Vergangen</div>`;
+    past.slice(-5).reverse().forEach(a => { html += renderAppointmentCard(a, false, true); });
+  }
+  c.innerHTML = html;
+}
+
+// ── Gedächtnis ────────────────────────────────────────────────────────────
+function renderGedaechtnis(c) {
+  let html = '';
+  if (state.memories.length === 0) {
+    html = `<div class="empty-state">
+      <div class="empty-icon">🧠</div>
+      Noch nichts gespeichert.<br>Sag Jarvis alles, woran er sich erinnern soll.
+    </div>`;
+  }
+  state.memories.slice().reverse().forEach(m => { html += renderMemoryCard(m); });
+  c.innerHTML = html;
+}
+
+// ── Einstellungen ─────────────────────────────────────────────────────────
+function renderEinstellungen(c) {
+  c.innerHTML = `
+    <div class="setup-screen">
+      <h2>Einstellungen</h2>
+      <p>Richte deinen Claude API-Key ein, damit Jarvis smarte Checklisten und Erinnerungen für dich erstellen kann.</p>
+
+      <div class="setup-step">
+        <div class="step-num">Schritt 1</div>
+        <div class="step-text">Geh auf <a href="https://console.anthropic.com" target="_blank">console.anthropic.com</a> und erstelle einen kostenlosen Account.</div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">Schritt 2</div>
+        <div class="step-text">Klick auf "API Keys" → "Create Key" → kopiere den Key.</div>
+      </div>
+      <div class="setup-step">
+        <div class="step-num">Schritt 3</div>
+        <div class="step-text">Füge deinen Key hier ein. Er wird nur lokal auf deinem iPhone gespeichert.</div>
+      </div>
+
+      <div class="field" style="margin-top: 20px;">
+        <label>Claude API-Key</label>
+        <input type="password" id="apiKeyInput" placeholder="sk-ant-..." value="${state.apiKey}">
+      </div>
+      <button class="save-btn" onclick="saveApiKey()">Speichern</button>
+
+      <div style="margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--border);">
+        <div class="step-num" style="margin-bottom: 8px;">Daten</div>
+        <div class="step-text" style="margin-bottom: 16px;">${state.appointments.length} Termine · ${state.memories.length} Erinnerungen gespeichert</div>
+        <button class="delete-btn" onclick="clearAllData()">Alle Daten löschen</button>
+      </div>
+    </div>`;
+}
+
+function saveApiKey() {
+  const key = document.getElementById('apiKeyInput').value.trim();
+  state.apiKey = key;
+  localStorage.setItem('jarvis_apikey', key);
+  alert('✅ API-Key gespeichert!');
+}
+
+function clearAllData() {
+  if (confirm('Wirklich alle Daten löschen?')) {
+    state.appointments = [];
+    state.memories = [];
+    saveData();
+    renderTab();
+  }
+}
+
+// ── Card Renderers ────────────────────────────────────────────────────────
+function renderAppointmentCard(a, isToday, isPast) {
+  const dt = new Date(a.datetime);
+  const now = new Date();
+  const diffH = (dt - now) / 3600000;
+  let badge, badgeClass;
+
+  if (isPast) { badge = 'Vergangen'; badgeClass = 'badge-future'; }
+  else if (isToday || dt.toDateString() === now.toDateString()) { badge = 'Heute'; badgeClass = 'badge-today'; }
+  else if (diffH < 48) { badge = 'Morgen'; badgeClass = 'badge-soon'; }
+  else { badge = formatDateShort(dt); badgeClass = 'badge-future'; }
+
+  const checklistHtml = a.checklist && a.checklist.length > 0 ? `
+    <div class="checklist">
+      ${a.checklist.map((item, i) => `
+        <div class="check-item ${a.checked && a.checked[i] ? 'done' : ''}" onclick="toggleCheck('${a.id}', ${i})">
+          <div class="check-box"><span class="check-mark">✓</span></div>
+          <span>${item}</span>
+        </div>`).join('')}
+    </div>` : '';
+
+  return `<div class="card" onclick="openEditSheet('${a.id}')">
+    <div class="card-header">
+      <div>
+        <div class="card-title">${a.title}</div>
+        <div class="card-meta">${formatDateTime(dt)}${a.location ? ' · ' + a.location : ''}</div>
+      </div>
+      <span class="card-badge ${badgeClass}">${badge}</span>
+    </div>
+    ${checklistHtml}
+  </div>`;
+}
+
+function renderMemoryCard(m) {
+  const remindStr = m.remindAt ? `<span class="card-badge badge-memory" style="margin-left:6px">${formatDateShort(new Date(m.remindAt))}</span>` : '';
+  return `<div class="card" onclick="openEditMemorySheet('${m.id}')">
+    <div class="card-header">
+      <div class="card-title" style="font-size:14px; font-weight:400; line-height:1.5">${m.text}</div>
+      ${remindStr}
+    </div>
+    ${m.category ? `<div class="card-meta" style="margin-top:8px"># ${m.category}</div>` : ''}
+  </div>`;
+}
+
+// ── Add/Edit Sheets ───────────────────────────────────────────────────────
+function openAddSheet() {
+  state.editingId = null;
+  const isMemoryTab = state.tab === 'gedaechtnis';
+  document.getElementById('sheetTitle').textContent = isMemoryTab ? 'Erinnerung speichern' : 'Neuer Termin';
+  document.getElementById('sheetContent').innerHTML = isMemoryTab ? memoryForm() : appointmentForm();
+  document.getElementById('addSheet').classList.add('open');
+}
+
+function openEditSheet(id) {
+  state.editingId = id;
+  const a = state.appointments.find(x => x.id === id);
+  if (!a) return;
+  document.getElementById('sheetTitle').textContent = 'Termin bearbeiten';
+  document.getElementById('sheetContent').innerHTML = appointmentForm(a);
+  document.getElementById('addSheet').classList.add('open');
+}
+
+function openEditMemorySheet(id) {
+  state.editingId = id;
+  const m = state.memories.find(x => x.id === id);
+  if (!m) return;
+  document.getElementById('sheetTitle').textContent = 'Erinnerung bearbeiten';
+  document.getElementById('sheetContent').innerHTML = memoryForm(m);
+  document.getElementById('addSheet').classList.add('open');
+}
+
+function closeSheet(e) {
+  if (e.target === document.getElementById('addSheet')) {
+    document.getElementById('addSheet').classList.remove('open');
+    renderTab();
+  }
+}
+
+function appointmentForm(a) {
+  const dt = a ? new Date(a.datetime) : null;
+  const dtVal = dt ? dt.toISOString().slice(0, 16) : '';
+  const checklist = a && a.checklist ? a.checklist.join('\n') : '';
+  return `
+    <div class="field">
+      <label>Titel</label>
+      <input type="text" id="f_title" placeholder="z.B. Fußballtraining Sohn" value="${a ? a.title : ''}">
+    </div>
+    <div class="field">
+      <label>Datum & Uhrzeit</label>
+      <input type="datetime-local" id="f_datetime" value="${dtVal}">
+    </div>
+    <div class="field">
+      <label>Ort (optional)</label>
+      <input type="text" id="f_location" placeholder="z.B. Sportplatz am Park" value="${a && a.location ? a.location : ''}">
+    </div>
+    <div class="field">
+      <label>Notiz (optional)</label>
+      <textarea id="f_note" placeholder="Weitere Infos...">${a && a.note ? a.note : ''}</textarea>
+    </div>
+    <button class="ai-btn" id="aiBtn" onclick="generateChecklist()" ${!state.apiKey ? 'disabled title="Bitte zuerst API-Key einrichten"' : ''}>
+      ${state.apiKey ? '✨ Checkliste mit KI generieren' : '🔑 API-Key nötig für KI-Checkliste'}
+    </button>
+    <div id="checklistPreview" style="display:none" class="ai-checklist-preview"></div>
+    <div class="field" id="checklistManual" style="display:${checklist ? 'block' : 'none'}">
+      <label>Checkliste (eine Zeile = ein Punkt)</label>
+      <textarea id="f_checklist" style="height:120px" placeholder="Trinkflasche\nStollenschuhe\nTrikot">${checklist}</textarea>
+    </div>
+    <button class="save-btn" onclick="saveAppointment()">Speichern</button>
+    ${a ? `<button class="delete-btn" onclick="deleteAppointment('${a.id}')">Termin löschen</button>` : ''}
+  `;
+}
+
+function memoryForm(m) {
+  const remindVal = m && m.remindAt ? new Date(m.remindAt).toISOString().slice(0, 16) : '';
+  return `
+    <div class="field">
+      <label>Was soll Jarvis wissen / sich merken?</label>
+      <textarea id="f_memtext" placeholder="z.B. Ich schlafe schlecht wenn ich abends Kaffee trinke&#10;oder: Erinnere mich nächste Woche an Blumen für meine Frau" style="height:120px">${m ? m.text : ''}</textarea>
+    </div>
+    <div class="field">
+      <label>Kategorie (optional)</label>
+      <input type="text" id="f_memcat" placeholder="z.B. Gesundheit, Familie, Arbeit" value="${m && m.category ? m.category : ''}">
+    </div>
+    <div class="field">
+      <label>Erinnere mich am (optional)</label>
+      <input type="datetime-local" id="f_memremind" value="${remindVal}">
+    </div>
+    <button class="save-btn" onclick="saveMemory()">Speichern</button>
+    ${m ? `<button class="delete-btn" onclick="deleteMemory('${m.id}')">Löschen</button>` : ''}
+  `;
+}
+
+// ── Save/Delete ───────────────────────────────────────────────────────────
+function saveAppointment() {
+  const title = document.getElementById('f_title').value.trim();
+  const datetime = document.getElementById('f_datetime').value;
+  if (!title || !datetime) { alert('Bitte Titel und Datum eingeben.'); return; }
+
+  const location = document.getElementById('f_location').value.trim();
+  const note = document.getElementById('f_note').value.trim();
+  const checklistRaw = document.getElementById('f_checklist') ?
+    document.getElementById('f_checklist').value.trim() : '';
+  const checklist = checklistRaw ? checklistRaw.split('\n').map(s => s.trim()).filter(Boolean) : [];
+
+  if (state.editingId) {
+    const idx = state.appointments.findIndex(a => a.id === state.editingId);
+    if (idx !== -1) {
+      state.appointments[idx] = { ...state.appointments[idx], title, datetime, location, note, checklist };
+    }
+  } else {
+    state.appointments.push({
+      id: Date.now().toString(),
+      title, datetime, location, note, checklist,
+      checked: [], notifiedMorning: false, notified1h: false, notifiedDeparture: false
+    });
+  }
+  saveData();
+  document.getElementById('addSheet').classList.remove('open');
+  renderTab();
+}
+
+function deleteAppointment(id) {
+  if (!confirm('Termin löschen?')) return;
+  state.appointments = state.appointments.filter(a => a.id !== id);
+  saveData();
+  document.getElementById('addSheet').classList.remove('open');
+  renderTab();
+}
+
+function saveMemory() {
+  const text = document.getElementById('f_memtext').value.trim();
+  if (!text) { alert('Bitte etwas eingeben.'); return; }
+  const category = document.getElementById('f_memcat').value.trim();
+  const remindAt = document.getElementById('f_memremind').value || null;
+
+  if (state.editingId) {
+    const idx = state.memories.findIndex(m => m.id === state.editingId);
+    if (idx !== -1) {
+      state.memories[idx] = { ...state.memories[idx], text, category, remindAt, notified: false };
+    }
+  } else {
+    state.memories.push({ id: Date.now().toString(), text, category, remindAt, notified: false, createdAt: new Date().toISOString() });
+  }
+  saveData();
+  document.getElementById('addSheet').classList.remove('open');
+  renderTab();
+}
+
+function deleteMemory(id) {
+  if (!confirm('Eintrag löschen?')) return;
+  state.memories = state.memories.filter(m => m.id !== id);
+  saveData();
+  document.getElementById('addSheet').classList.remove('open');
+  renderTab();
+}
+
+function toggleCheck(id, idx) {
+  const a = state.appointments.find(x => x.id === id);
+  if (!a) return;
+  if (!a.checked) a.checked = [];
+  a.checked[idx] = !a.checked[idx];
+  saveData();
+  renderTab();
+}
+
+// ── KI Checkliste ─────────────────────────────────────────────────────────
+async function generateChecklist() {
+  const title = document.getElementById('f_title').value.trim();
+  const location = document.getElementById('f_location').value.trim();
+  const note = document.getElementById('f_note').value.trim();
+  const btn = document.getElementById('aiBtn');
+  const preview = document.getElementById('checklistPreview');
+
+  if (!title) { alert('Bitte zuerst einen Titel eingeben.'); return; }
+
+  btn.disabled = true;
+  btn.textContent = '⏳ Jarvis denkt nach...';
+  preview.style.display = 'block';
+  preview.innerHTML = '<p style="color:var(--text3)">Generiere Checkliste...</p>';
+
+  try {
+    const prompt = `Du bist Jarvis, ein persönlicher Assistent. Erstelle eine kurze, praktische Checkliste für folgenden Termin:
+
+Termin: ${title}
+${location ? 'Ort: ' + location : ''}
+${note ? 'Notiz: ' + note : ''}
+
+Antworte NUR mit einer JSON-Liste von Strings, z.B.: ["Trinkflasche", "Sportschuhe", "Ausweis"]
+Maximal 8 Punkte. Nur die wichtigsten Dinge. Keine Erklärungen.`;
+
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': state.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 300, messages: [{ role: 'user', content: prompt }] })
+    });
+
+    const data = await res.json();
+    const text = data.content[0].text.trim();
+    const clean = text.replace(/```json|```/g, '').trim();
+    const list = JSON.parse(clean);
+
+    preview.innerHTML = '<p style="color:var(--accent);font-size:12px;margin-bottom:8px">✨ Checkliste generiert:</p>' +
+      list.map(item => `<div style="font-size:14px;color:var(--text2);padding:4px 0">• ${item}</div>`).join('');
+
+    document.getElementById('checklistManual').style.display = 'block';
+    document.getElementById('f_checklist').value = list.join('\n');
+
+  } catch (e) {
+    preview.innerHTML = '<p style="color:var(--red)">Fehler beim Generieren. Prüfe deinen API-Key.</p>';
+  }
+
+  btn.disabled = false;
+  btn.textContent = '✨ Checkliste neu generieren';
+}
+
+// ── Spracheingabe ─────────────────────────────────────────────────────────
+let recognition = null;
+
+function toggleListening() {
+  if (state.listening) {
+    stopListening();
+  } else {
+    startListening();
+  }
+}
+
+function startListening() {
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    alert('Spracheingabe wird auf diesem Gerät nicht unterstützt. Bitte nutze Safari auf dem iPhone.');
+    return;
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.lang = 'de-DE';
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  recognition.onstart = () => {
+    state.listening = true;
+    document.getElementById('micBtn').textContent = '⏹ Stop';
+    document.getElementById('micBtn').classList.add('mic-active');
+  };
+
+  recognition.onresult = async (e) => {
+    const transcript = e.results[0][0].transcript;
+    stopListening();
+    await parseVoiceInput(transcript);
+  };
+
+  recognition.onerror = () => stopListening();
+  recognition.onend = () => stopListening();
+  recognition.start();
+}
+
+function stopListening() {
+  state.listening = false;
+  if (recognition) { try { recognition.stop(); } catch {} }
+  document.getElementById('micBtn').textContent = '🎙️ Sprechen';
+  document.getElementById('micBtn').classList.remove('mic-active');
+}
+
+async function parseVoiceInput(transcript) {
+  if (!state.apiKey) {
+    alert(`Gehört: "${transcript}"\n\nBitte richte zuerst deinen API-Key ein, damit ich das verarbeiten kann.`);
+    return;
+  }
+
+  const now = new Date();
+  const prompt = `Du bist Jarvis. Der Nutzer hat folgendes gesagt: "${transcript}"
+
+Heute ist: ${now.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+
+Entscheide ob es ein TERMIN oder eine ERINNERUNG ist und extrahiere die relevanten Informationen.
+
+Antworte NUR mit einem JSON-Objekt:
+Für Termin: {"type":"appointment","title":"...","datetime":"YYYY-MM-DDTHH:MM","location":"...","note":"..."}
+Für Erinnerung: {"type":"memory","text":"...","category":"...","remindAt":"YYYY-MM-DDTHH:MM or null"}
+
+Nutze null für optionale Felder wenn nicht erwähnt. Keine Erklärungen, nur JSON.`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': state.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 300, messages: [{ role: 'user', content: prompt }] })
+    });
+    const data = await res.json();
+    const text = data.content[0].text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(text);
+
+    if (parsed.type === 'appointment') {
+      state.appointments.push({
+        id: Date.now().toString(),
+        title: parsed.title,
+        datetime: parsed.datetime,
+        location: parsed.location || '',
+        note: parsed.note || '',
+        checklist: [],
+        checked: [],
+        notifiedMorning: false, notified1h: false, notifiedDeparture: false
+      });
+      saveData();
+      alert(`✅ Termin gespeichert:\n"${parsed.title}"\n${parsed.datetime ? formatDateTime(new Date(parsed.datetime)) : ''}`);
+    } else {
+      state.memories.push({
+        id: Date.now().toString(),
+        text: parsed.text,
+        category: parsed.category || '',
+        remindAt: parsed.remindAt || null,
+        notified: false,
+        createdAt: new Date().toISOString()
+      });
+      saveData();
+      alert(`🧠 Gespeichert:\n"${parsed.text}"`);
+    }
+    renderTab();
+  } catch (e) {
+    alert(`Gehört: "${transcript}"\n\nFehler beim Verarbeiten. Bitte manuell eingeben.`);
+  }
+}
+
+// ── Reminders ─────────────────────────────────────────────────────────────
+function checkReminders() {
+  const now = new Date();
+  state.appointments.forEach(a => {
+    const dt = new Date(a.datetime);
+    const diffMin = (dt - now) / 60000;
+    const todayStr = now.toDateString();
+
+    if (dt.toDateString() === todayStr && !a.notifiedMorning && now.getHours() >= 7 && now.getHours() < 8) {
+      sendLocalNotification(`☀️ Heute: ${a.title}`, `${formatTime(dt)} Uhr${a.checklist && a.checklist.length ? '\n' + a.checklist.map(i => '• ' + i).join('\n') : ''}`);
+      a.notifiedMorning = true; saveData();
+    }
+    if (diffMin > 55 && diffMin < 65 && !a.notified1h) {
+      sendLocalNotification(`⏰ In 1 Stunde: ${a.title}`, a.checklist && a.checklist.length ? a.checklist.map(i => '• ' + i).join('\n') : 'Vergiss nichts!');
+      a.notified1h = true; saveData();
+    }
+    if (diffMin > 13 && diffMin < 17 && !a.notifiedDeparture) {
+      sendLocalNotification(`🚗 Jetzt losfahren: ${a.title}`, a.checklist && a.checklist.length ? a.checklist.map(i => '☐ ' + i).join('\n') : 'Es ist Zeit!');
+      a.notifiedDeparture = true; saveData();
+    }
+  });
+  state.memories.forEach(m => {
+    if (!m.remindAt || m.notified) return;
+    const dt = new Date(m.remindAt);
+    const diffMin = Math.abs((dt - now) / 60000);
+    if (diffMin < 2) {
+      sendLocalNotification('🧠 Jarvis erinnert dich', m.text);
+      m.notified = true; saveData();
+    }
+  });
+}
+
+function sendLocalNotification(title, body) {
+  if (Notification.permission === 'granted') {
+    new Notification(title, { body, icon: './icons/icon-192.png' });
+  }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────
+function formatDateTime(d) {
+  return d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'short' }) + ' · ' +
+    d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+}
+function formatDate(d) {
+  return d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+function formatDateShort(d) {
+  return d.toLocaleDateString('de-DE', { day: 'numeric', month: 'short' });
+}
+function formatTime(d) {
+  return d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+}
+
+init();
+</script>
+</body>
+</html>
