@@ -616,10 +616,18 @@ Maximal 8 Punkte. Nur die wichtigsten Dinge. Keine Erklärungen.`;
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': state.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 300, messages: [{ role: 'user', content: prompt }] })
+      body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 300, messages: [{ role: 'user', content: prompt }] })
     });
 
     const data = await res.json();
+
+    if (data.error) {
+      preview.innerHTML = `<p style="color:var(--red)">API Fehler: ${data.error.message}</p>`;
+      btn.disabled = false;
+      btn.textContent = '✨ Checkliste neu generieren';
+      return;
+    }
+
     const text = data.content[0].text.trim();
     const clean = text.replace(/```json|```/g, '').trim();
     const list = JSON.parse(clean);
@@ -631,7 +639,7 @@ Maximal 8 Punkte. Nur die wichtigsten Dinge. Keine Erklärungen.`;
     document.getElementById('f_checklist').value = list.join('\n');
 
   } catch (e) {
-    preview.innerHTML = '<p style="color:var(--red)">Fehler beim Generieren. Prüfe deinen API-Key.</p>';
+    preview.innerHTML = `<p style="color:var(--red)">Fehler: ${e.message}</p>`;
   }
 
   btn.disabled = false;
@@ -707,7 +715,7 @@ Nutze null für optionale Felder wenn nicht erwähnt. Keine Erklärungen, nur JS
     const res = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': state.apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-      body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 300, messages: [{ role: 'user', content: prompt }] })
+      body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 300, messages: [{ role: 'user', content: prompt }] })
     });
     const data = await res.json();
     const text = data.content[0].text.replace(/```json|```/g, '').trim();
